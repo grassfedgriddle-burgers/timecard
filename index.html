@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Time Card | Tarjeta de Tiempo</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Sora:wght@300;400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0f0f0f;
+      --surface: #1a1a1a;
+      --surface2: #242424;
+      --border: #2e2e2e;
+      --accent: #1e6b35;
+      --accent-dim: rgba(30, 107, 53, 0.15);
+      --text: #f0f0f0;
+      --text-muted: #888;
+      --red: #ff5f5f;
+      --green: #4fffb0;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Sora', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 16px 80px;
+    }
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(30,107,53,0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(30,107,53,0.05) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .container { position: relative; z-index: 1; width: 100%; max-width: 580px; }
+
+    /* Lang bar */
+    .lang-bar { display: flex; justify-content: flex-end; margin-bottom: 24px; }
+    .lang-toggle { display: flex; background: var(--surface2); border: 1px solid var(--border); border-radius: 999px; padding: 4px; gap: 2px; }
+    .lang-btn { font-family: 'DM Mono', monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.08em; padding: 6px 16px; border-radius: 999px; border: none; cursor: pointer; background: transparent; color: var(--text-muted); transition: all 0.2s; text-transform: uppercase; }
+    .lang-btn.active { background: var(--accent); color: #ffffff; }
+
+    /* Header */
+    .header { margin-bottom: 32px; }
+    .header-tag { font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.15em; color: var(--accent); text-transform: uppercase; margin-bottom: 10px; }
+    .header h1 { font-size: 28px; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; }
+    .header p { margin-top: 8px; color: var(--text-muted); font-size: 14px; font-weight: 300; }
+
+    /* Live clock */
+    .live-clock { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between; }
+    .clock-time { font-family: 'DM Mono', monospace; font-size: 26px; font-weight: 500; letter-spacing: 0.02em; color: var(--accent); }
+    .clock-date { font-size: 13px; color: var(--text-muted); text-align: right; font-weight: 300; }
+
+    /* Mode toggle */
+    .mode-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 20px; }
+    .mode-btn { padding: 11px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface2); color: var(--text-muted); font-family: 'Sora', sans-serif; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+    .mode-btn.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+
+    /* Card */
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 28px; margin-bottom: 16px; }
+    .card-title { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 20px; }
+
+    /* Entry block (for multi-entry) */
+    .entry-block { border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 16px; position: relative; background: var(--surface2); }
+    .entry-block-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .entry-num { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--accent); letter-spacing: 0.1em; }
+    .remove-entry { background: none; border: 1px solid var(--border); border-radius: 6px; color: var(--text-muted); font-size: 13px; padding: 4px 10px; cursor: pointer; transition: all 0.2s; }
+    .remove-entry:hover { border-color: var(--red); color: var(--red); }
+
+    /* Fields */
+    .field { margin-bottom: 16px; }
+    .field:last-child { margin-bottom: 0; }
+    label { display: block; font-size: 13px; font-weight: 600; color: var(--text-muted); margin-bottom: 7px; letter-spacing: 0.02em; }
+
+    input[type="text"], input[type="date"], select, textarea {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: 'Sora', sans-serif;
+      font-size: 16px; /* 16px prevents iOS auto-zoom on focus */
+      padding: 13px 14px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      appearance: none;
+    }
+    .entry-block input[type="text"],
+    .entry-block input[type="date"],
+    .entry-block select,
+    .entry-block textarea {
+      background: var(--surface);
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+    input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.5); cursor: pointer; }
+
+    select {
+      cursor: pointer;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23888' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 14px center;
+      padding-right: 36px;
+    }
+    textarea { resize: vertical; min-height: 65px; }
+
+    /* Time picker: hour : min  AM/PM */
+    .time-picker { display: flex; align-items: center; gap: 6px; }
+    .time-picker select { flex: 1; padding: 14px 8px; font-size: 16px; text-align: center; min-height: 50px; }
+    .time-picker .colon { color: var(--text-muted); font-family: 'DM Mono', monospace; font-size: 20px; font-weight: 500; flex-shrink: 0; }
+    .time-picker .ampm-sel { flex: 0 0 74px; }
+
+    /* Two-col grid — stacks on mobile */
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+    .two-col .field { margin-bottom: 0; }
+
+    /* Mobile */
+    @media (max-width: 500px) {
+      body { padding: 24px 12px 60px; }
+      .two-col { grid-template-columns: 1fr; gap: 14px; }
+      .card { padding: 20px 16px; }
+      .entry-block { padding: 16px 14px; }
+      .header h1 { font-size: 22px; }
+      .clock-time { font-size: 22px; }
+      .clock-date { font-size: 12px; }
+      .live-clock { padding: 12px 16px; }
+      .logo-wrap img { width: 170px; }
+      .time-picker select { padding: 14px 6px; font-size: 17px; min-height: 52px; }
+      .time-picker .ampm-sel { flex: 0 0 68px; }
+      .time-picker .colon { font-size: 18px; }
+      .submit-btn { padding: 18px; font-size: 16px; }
+      .mode-btn { font-size: 12px; padding: 10px 8px; }
+    }
+
+    /* Add entry button */
+    .add-entry-btn { width: 100%; padding: 12px; border-radius: 8px; border: 1px dashed var(--border); background: transparent; color: var(--text-muted); font-family: 'Sora', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s; margin-bottom: 20px; }
+    .add-entry-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+
+    /* Shared name/location (single-entry mode top fields) */
+    .shared-fields { margin-bottom: 4px; }
+
+    /* Submit */
+    .submit-btn { width: 100%; padding: 15px; border-radius: 8px; border: none; background: var(--accent); color: #ffffff; font-family: 'Sora', sans-serif; font-size: 15px; font-weight: 700; cursor: pointer; letter-spacing: 0.02em; transition: transform 0.15s, opacity 0.15s; }
+    .submit-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+    .submit-btn:active { transform: translateY(0); }
+    .submit-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    /* Status */
+    .status { margin-top: 14px; padding: 14px 18px; border-radius: 8px; font-size: 14px; font-weight: 600; display: none; align-items: center; gap: 10px; }
+    .status.success { display: flex; background: rgba(79,255,176,0.1); border: 1px solid var(--green); color: var(--green); }
+    .status.error { display: flex; background: rgba(255,95,95,0.1); border: 1px solid var(--red); color: var(--red); }
+
+    /* Divider */
+    .divider { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+
+
+
+    /* Logo */
+    .logo-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 28px;
+    }
+    .logo-wrap img {
+      width: 220px;
+      height: auto;
+    }
+
+    footer { margin-top: 40px; font-family: 'DM Mono', monospace; font-size: 11px; color: #333; letter-spacing: 0.05em; text-align: center; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Lang toggle -->
+  <div class="lang-bar">
+    <div class="lang-toggle">
+      <button class="lang-btn active" onclick="setLang('en')">EN</button>
+      <button class="lang-btn" onclick="setLang('es')">ES</button>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <div class="logo-wrap">
+    <img src="data:image/webp;base64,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" alt="Grassfed Griddle" />
+  </div>
+
+  <div class="header">
+    <div class="header-tag" id="tag">Employee Time Card</div>
+    <h1 id="title">Log Your Hours</h1>
+    <p id="subtitle">Fill out your clock in and clock out times each day.</p>
+  </div>
+
+  <!-- Live clock -->
+  <div class="live-clock">
+    <div class="clock-time" id="livetime">--:--:--</div>
+    <div class="clock-date" id="livedate">---</div>
+  </div>
+
+  <!-- Form card -->
+  <div class="card">
+
+    <!-- Mode toggle -->
+    <div class="mode-toggle">
+      <button class="mode-btn active" id="modeToday" onclick="setMode('today')">
+        <span id="modeTodayLabel">📅 Today's Entry</span>
+      </button>
+      <button class="mode-btn" id="modePast" onclick="setMode('past')">
+        <span id="modePastLabel">🕐 Log Past Entries</span>
+      </button>
+    </div>
+
+    <div class="card-title" id="formTitle">Entry Details</div>
+
+    <!-- Shared: Name -->
+    <div class="field">
+      <label id="lName">Full Name</label>
+      <input type="text" id="name" placeholder="Jane Smith" autocomplete="name" />
+    </div>
+
+    <!-- Shared: Location -->
+    <div class="field">
+      <label id="lLocation">Location</label>
+      <select id="location">
+        <option value="" id="locPlaceholder">Select location...</option>
+        <option value="Bryant Street">Bryant Street</option>
+        <option value="Takoma Park">Takoma Park</option>
+        <option value="Dupont Circle">Dupont Circle</option>
+      </select>
+    </div>
+
+    <hr class="divider" />
+
+    <!-- TODAY mode: single entry -->
+    <div id="todaySection">
+      <div class="two-col">
+        <div class="field">
+          <label id="lClockIn">Clock In</label>
+          <div class="time-picker">
+            <select id="inHour"></select>
+            <span class="colon">:</span>
+            <select id="inMin"></select>
+            <select id="inAmPm" class="ampm-sel">
+              <option value="AM">AM</option>
+              <option value="PM">PM</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label id="lClockOut">Clock Out</label>
+          <div class="time-picker">
+            <select id="outHour"></select>
+            <span class="colon">:</span>
+            <select id="outMin"></select>
+            <select id="outAmPm" class="ampm-sel">
+              <option value="AM">AM</option>
+              <option value="PM">PM</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="field">
+        <label id="lNotes">Notes <span style="font-weight:300;font-size:11px;" id="optLabel">(optional)</span></label>
+        <textarea id="notes" placeholder="Any additional notes..."></textarea>
+      </div>
+    </div>
+
+    <!-- PAST mode: multiple entries -->
+    <div id="pastSection" style="display:none;">
+      <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;" id="pastHint">Add one row per missed day. Each will be submitted to your sheet.</p>
+      <div id="entryList"></div>
+      <button class="add-entry-btn" onclick="addEntry()" id="addEntryBtn">+ Add Another Day</button>
+    </div>
+
+    <button class="submit-btn" id="submitBtn" onclick="submitAll()">
+      <span id="submitLabel">Submit Entry</span>
+    </button>
+    <div class="status" id="statusMsg"></div>
+  </div>
+
+
+  <footer>TIMECARD · TARJETA DE TIEMPO</footer>
+</div>
+
+<script>
+  let lang = 'en';
+  let mode = 'today'; // 'today' | 'past'
+  let entryCount = 0;
+
+  const t = {
+    en: {
+      tag: 'Employee Time Card', title: 'Log Your Hours',
+      subtitle: 'Fill out your clock in and clock out times each day.',
+      formTitle: 'Entry Details',
+      modeToday: '📅 Today\'s Entry', modePast: '🕐 Log Past Entries',
+      lName: 'Full Name', namePh: 'Jane Smith',
+      lClockIn: 'Clock In', lClockOut: 'Clock Out',
+      lLocation: 'Location', locPh: 'Select location...',
+      lNotes: 'Notes', optional: '(optional)', notesPh: 'Any additional notes...',
+      lDate: 'Date', lNotesPast: 'Notes',
+      pastHint: 'Add one row per missed day. Each will be submitted to your sheet.',
+      addEntry: '+ Add Another Day',
+      submit: 'Submit Entry', submitMulti: 'Submit All Entries', submitting: 'Submitting...',
+      success: '✓ Entry recorded! Thank you.', successMulti: '✓ All entries recorded! Thank you.',
+      noName: 'Please enter your name.', noLocation: 'Please select a location.',
+      error: '✗ Submission failed. Please try again.',
+    },
+    es: {
+      tag: 'Tarjeta de Tiempo', title: 'Registra tus horas',
+      subtitle: 'Ingresa tu hora de entrada y salida cada día.',
+      formTitle: 'Detalles del registro',
+      modeToday: '📅 Entrada de Hoy', modePast: '🕐 Registrar Días Anteriores',
+      lName: 'Nombre completo', namePh: 'Juan Pérez',
+      lClockIn: 'Hora de entrada', lClockOut: 'Hora de salida',
+      lLocation: 'Ubicación', locPh: 'Selecciona una ubicación...',
+      lNotes: 'Notas', optional: '(opcional)', notesPh: 'Cualquier nota adicional...',
+      lDate: 'Fecha', lNotesPast: 'Notas',
+      pastHint: 'Agrega una fila por cada día olvidado. Cada una se enviará a tu hoja.',
+      addEntry: '+ Agregar otro día',
+      submit: 'Enviar registro', submitMulti: 'Enviar todos los registros', submitting: 'Enviando...',
+      success: '✓ ¡Registro guardado! Gracias.', successMulti: '✓ ¡Todos los registros guardados! Gracias.',
+      noName: 'Por favor ingresa tu nombre.', noLocation: 'Por favor selecciona una ubicación.',
+      noDate: 'Por favor selecciona una fecha para la entrada',
+      error: '✗ Error al enviar. Por favor intenta de nuevo.',
+    }
+  };
+
+  // ── Hours & minutes selectors ──────────────────────────────────
+  function buildTimeSelects(hourId, minId) {
+    const hourEl = document.getElementById(hourId);
+    const minEl = document.getElementById(minId);
+    if (!hourEl || !minEl) return;
+    hourEl.innerHTML = '';
+    for (let h = 1; h <= 12; h++) {
+      const o = document.createElement('option');
+      o.value = String(h).padStart(2,'0');
+      o.textContent = String(h).padStart(2,'0');
+      hourEl.appendChild(o);
+    }
+    minEl.innerHTML = '';
+    for (let m = 0; m < 60; m += 5) {
+      const o = document.createElement('option');
+      o.value = String(m).padStart(2,'0');
+      o.textContent = String(m).padStart(2,'0');
+      minEl.appendChild(o);
+    }
+  }
+
+  function setCurrentTime(hourId, minId, ampmId) {
+    const now = new Date();
+    let h = now.getHours();
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    h = h % 12 || 12;
+    const m = Math.round(now.getMinutes() / 5) * 5 % 60;
+    const hourEl = document.getElementById(hourId);
+    const minEl = document.getElementById(minId);
+    const ampmEl = document.getElementById(ampmId);
+    if (hourEl) hourEl.value = String(h).padStart(2,'0');
+    if (minEl) minEl.value = String(m).padStart(2,'0');
+    if (ampmEl) ampmEl.value = ampm;
+  }
+
+  function getTimeString(hourId, minId, ampmId) {
+    const h = document.getElementById(hourId)?.value || '12';
+    const m = document.getElementById(minId)?.value || '00';
+    const a = document.getElementById(ampmId)?.value || 'AM';
+    return h + ':' + m + ' ' + a;
+  }
+
+  // ── Mode ──────────────────────────────────────────────────────
+  function setMode(m) {
+    mode = m;
+    document.getElementById('modeToday').classList.toggle('active', m === 'today');
+    document.getElementById('modePast').classList.toggle('active', m === 'past');
+    document.getElementById('todaySection').style.display = m === 'today' ? '' : 'none';
+    document.getElementById('pastSection').style.display = m === 'past' ? '' : 'none';
+    const tx = t[lang];
+    document.getElementById('submitLabel').textContent = m === 'past' ? tx.submitMulti : tx.submit;
+    if (m === 'past' && document.getElementById('entryList').children.length === 0) addEntry();
+  }
+
+  // ── Multi-entry blocks ─────────────────────────────────────────
+  function addEntry() {
+    entryCount++;
+    const id = entryCount;
+    const tx = t[lang];
+    const today = new Date().toISOString().split('T')[0];
+    const div = document.createElement('div');
+    div.className = 'entry-block';
+    div.id = 'entry-' + id;
+    div.innerHTML = `
+      <div class="entry-block-header">
+        <span class="entry-num" id="enum-${id}">ENTRY ${id}</span>
+        <button class="remove-entry" onclick="removeEntry(${id})">✕ Remove</button>
+      </div>
+      <div class="field">
+        <label id="lDate-${id}">${tx.lDate}</label>
+        <input type="date" id="date-${id}" value="${today}" max="${today}" />
+      </div>
+      <div class="two-col">
+        <div class="field">
+          <label>${tx.lClockIn}</label>
+          <div class="time-picker">
+            <select id="inHour-${id}"></select>
+            <span class="colon">:</span>
+            <select id="inMin-${id}"></select>
+            <select id="inAmPm-${id}" class="ampm-sel"><option value="AM">AM</option><option value="PM">PM</option></select>
+          </div>
+        </div>
+        <div class="field">
+          <label>${tx.lClockOut}</label>
+          <div class="time-picker">
+            <select id="outHour-${id}"></select>
+            <span class="colon">:</span>
+            <select id="outMin-${id}"></select>
+            <select id="outAmPm-${id}" class="ampm-sel"><option value="AM">AM</option><option value="PM">PM</option></select>
+          </div>
+        </div>
+      </div>
+      <div class="field">
+        <label>${tx.lNotesPast} <span style="font-weight:300;font-size:11px;">(${tx.optional.replace(/[()]/g,'')})</span></label>
+        <textarea id="notes-${id}" placeholder="${tx.notesPh}"></textarea>
+      </div>
+    `;
+    document.getElementById('entryList').appendChild(div);
+    buildTimeSelects('inHour-' + id, 'inMin-' + id);
+    buildTimeSelects('outHour-' + id, 'outMin-' + id);
+    // Default to 9 AM in / 5 PM out
+    document.getElementById('inHour-' + id).value = '09';
+    document.getElementById('inMin-' + id).value = '00';
+    document.getElementById('inAmPm-' + id).value = 'AM';
+    document.getElementById('outHour-' + id).value = '05';
+    document.getElementById('outMin-' + id).value = '00';
+    document.getElementById('outAmPm-' + id).value = 'PM';
+  }
+
+  function removeEntry(id) {
+    const el = document.getElementById('entry-' + id);
+    if (el) el.remove();
+    // Re-number visible entries
+    const blocks = document.querySelectorAll('.entry-block');
+    blocks.forEach((b, i) => {
+      const enumEl = b.querySelector('.entry-num');
+      if (enumEl) enumEl.textContent = 'ENTRY ' + (i + 1);
+    });
+  }
+
+  // ── Lang ──────────────────────────────────────────────────────
+  function setLang(l) {
+    lang = l;
+    document.querySelectorAll('.lang-btn').forEach((b, i) => {
+      b.classList.toggle('active', (i === 0 && l === 'en') || (i === 1 && l === 'es'));
+    });
+    const tx = t[l];
+    document.getElementById('tag').textContent = tx.tag;
+    document.getElementById('title').textContent = tx.title;
+    document.getElementById('subtitle').textContent = tx.subtitle;
+    document.getElementById('formTitle').textContent = tx.formTitle;
+    document.getElementById('modeTodayLabel').textContent = tx.modeToday;
+    document.getElementById('modePastLabel').textContent = tx.modePast;
+    document.getElementById('lName').textContent = tx.lName;
+    document.getElementById('name').placeholder = tx.namePh;
+    document.getElementById('lClockIn').textContent = tx.lClockIn;
+    document.getElementById('lClockOut').textContent = tx.lClockOut;
+    document.getElementById('lLocation').textContent = tx.lLocation;
+    document.getElementById('locPlaceholder').textContent = tx.locPh;
+    document.getElementById('lNotes').innerHTML = tx.lNotes + ' <span style="font-weight:300;font-size:11px;">' + tx.optional + '</span>';
+    document.getElementById('notes').placeholder = tx.notesPh;
+    document.getElementById('pastHint').textContent = tx.pastHint;
+    document.getElementById('addEntryBtn').textContent = tx.addEntry;
+    document.getElementById('submitLabel').textContent = mode === 'past' ? tx.submitMulti : tx.submit;
+  }
+
+  // ── Clock ─────────────────────────────────────────────────────
+  function updateClock() {
+    const now = new Date();
+    document.getElementById('livetime').textContent = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    document.getElementById('livedate').textContent = now.toLocaleDateString(lang === 'es' ? 'es-ES' : 'en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // ── URL ───────────────────────────────────────────────────────
+
+  // ── Submit ────────────────────────────────────────────────────
+  async function submitAll() {
+    const tx = t[lang];
+    const name = document.getElementById('name').value.trim();
+    const location = document.getElementById('location').value;
+    const btn = document.getElementById('submitBtn');
+    hideStatus();
+
+    if (!name)     { showStatus('error', tx.noName);     return; }
+    if (!location) { showStatus('error', tx.noLocation); return; }
+
+    // ── ADMIN: paste your Google Apps Script Web App URL below ──
+    const sheetUrl = 'https://script.google.com/macros/s/AKfycbwOQfuBJxD0VqafuIUFSNMtXW6MFHD5e1ZziuHk8TTKFD6KymEBc2X2AL79kBNLOp9iLA/exec';
+
+    let entries = [];
+
+    if (mode === 'today') {
+      const today = new Date().toLocaleDateString('en-US');
+      entries.push({
+        date: today,
+        name,
+        clockIn:  getTimeString('inHour',  'inMin',  'inAmPm'),
+        clockOut: getTimeString('outHour', 'outMin', 'outAmPm'),
+        location,
+        notes: document.getElementById('notes').value.trim() || '—'
+      });
+    } else {
+      const blocks = document.querySelectorAll('.entry-block');
+      if (blocks.length === 0) { showStatus('error', 'Please add at least one entry.'); return; }
+      for (const block of blocks) {
+        const bid = block.id.replace('entry-', '');
+        const dateVal = document.getElementById('date-' + bid)?.value;
+        if (!dateVal) { showStatus('error', tx.noDate + ' ' + bid + '.'); return; }
+        const d = new Date(dateVal + 'T12:00:00');
+        entries.push({
+          date: d.toLocaleDateString('en-US'),
+          name,
+          clockIn:  getTimeString('inHour-' + bid,  'inMin-' + bid,  'inAmPm-' + bid),
+          clockOut: getTimeString('outHour-' + bid, 'outMin-' + bid, 'outAmPm-' + bid),
+          location,
+          notes: document.getElementById('notes-' + bid)?.value.trim() || '—'
+        });
+      }
+    }
+
+    btn.disabled = true;
+    document.getElementById('submitLabel').textContent = tx.submitting;
+
+    try {
+      await fetch(sheetUrl, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entries })
+      });
+
+      const msg = mode === 'past' ? tx.successMulti : tx.success;
+      showStatus('success', msg);
+
+      // Reset
+      document.getElementById('name').value = '';
+      document.getElementById('location').value = '';
+      document.getElementById('notes').value = '';
+      setCurrentTime('inHour', 'inMin', 'inAmPm');
+      document.getElementById('outHour').value = '05';
+      document.getElementById('outMin').value = '00';
+      document.getElementById('outAmPm').value = 'PM';
+      if (mode === 'past') {
+        document.getElementById('entryList').innerHTML = '';
+        entryCount = 0;
+        addEntry();
+      }
+    } catch (err) {
+      showStatus('error', tx.error);
+    } finally {
+      btn.disabled = false;
+      document.getElementById('submitLabel').textContent = mode === 'past' ? tx.submitMulti : tx.submit;
+    }
+  }
+
+  function showStatus(type, msg) {
+    const el = document.getElementById('statusMsg');
+    el.className = 'status ' + type;
+    el.textContent = msg;
+    el.style.display = 'flex';
+    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  function hideStatus() {
+    const el = document.getElementById('statusMsg');
+    el.className = 'status';
+    el.style.display = 'none';
+  }
+
+  // ── Init ──────────────────────────────────────────────────────
+  window.addEventListener('DOMContentLoaded', () => {
+    buildTimeSelects('inHour', 'inMin');
+    buildTimeSelects('outHour', 'outMin');
+    setCurrentTime('inHour', 'inMin', 'inAmPm');
+    // Default clock out to 5 PM
+    document.getElementById('outHour').value = '05';
+    document.getElementById('outMin').value = '00';
+    document.getElementById('outAmPm').value = 'PM';
+  });
+</script>
+</body>
+</html>
